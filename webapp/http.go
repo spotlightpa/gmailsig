@@ -43,7 +43,7 @@ const (
 	csrfCookie        = "csrf"
 )
 
-func (app *appEnv) setCookie(w http.ResponseWriter, name string, v interface{}) {
+func (app *appEnv) setCookie(w http.ResponseWriter, name string, v any) {
 	const oneMonth = 60 * 60 * 24 * 31
 	var buf bytes.Buffer
 	enc := gob.NewEncoder(&buf)
@@ -98,7 +98,7 @@ func (app *appEnv) deleteCookie(w http.ResponseWriter, name string) {
 	})
 }
 
-func (app *appEnv) getCookie(r *http.Request, name string, v interface{}) bool {
+func (app *appEnv) getCookie(r *http.Request, name string, v any) bool {
 	c, err := r.Cookie(name)
 	if err != nil {
 		return false
