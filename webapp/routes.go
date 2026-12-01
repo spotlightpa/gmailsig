@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/carlmjohnson/requests"
 	"github.com/earthboundkid/resperr/v2"
 	sentryhttp "github.com/getsentry/sentry-go/http"
+	"github.com/gophertools/requests/v2"
 	"github.com/gorilla/schema"
 	"github.com/spotlightpa/gmailsig/layouts"
 	"github.com/spotlightpa/gmailsig/static"
