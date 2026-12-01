@@ -3,17 +3,14 @@ package webapp
 import (
 	"bytes"
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base64"
-	"encoding/gob"
 	"fmt"
 	"html"
 	"io"
 	"net/http"
 	"time"
 
+	"github.com/earthboundkid/hmacsig"
 	"github.com/earthboundkid/resperr/v2"
 	"github.com/earthboundkid/versioninfo/v2"
 	"github.com/getsentry/sentry-go"
@@ -45,50 +42,27 @@ const (
 
 func (app *appEnv) setCookie(w http.ResponseWriter, name string, v any) {
 	const oneMonth = 60 * 60 * 24 * 31
-	var buf bytes.Buffer
-	enc := gob.NewEncoder(&buf)
-	if err := enc.Encode(v); err != nil {
+	msg := hmacsig.Message{
+		CreatedAt: time.Now(),
+		ExpiresAt: time.Now().Add(oneMonth * time.Second),
+	}
+	if err := msg.Encode(v); err != nil {
 		panic(err)
 	}
-
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
-		Value:    base64.URLEncoding.EncodeToString(buf.Bytes()),
+		Value:    app.signer.Sign(msg),
 		MaxAge:   oneMonth,
 		HttpOnly: true,
 		Secure:   app.isLambda(),
 		SameSite: http.SameSiteLaxMode,
 		Path:     "/",
 	})
-
-	mac := hmac.New(sha256.New, app.signingSecret)
-	mac.Write(buf.Bytes())
-	sig := mac.Sum(nil)
-
-	http.SetCookie(w, &http.Cookie{
-		Name:     name + "-signed",
-		Value:    base64.URLEncoding.EncodeToString(sig),
-		MaxAge:   oneMonth,
-		HttpOnly: true,
-		Secure:   app.isLambda(),
-		SameSite: http.SameSiteLaxMode,
-		Path:     "/",
-	})
-
 }
 
 func (app *appEnv) deleteCookie(w http.ResponseWriter, name string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
-		Value:    "",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   app.isLambda(),
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-	})
-	http.SetCookie(w, &http.Cookie{
-		Name:     name + "-signed",
 		Value:    "",
 		MaxAge:   -1,
 		HttpOnly: true,
@@ -103,29 +77,11 @@ func (app *appEnv) getCookie(r *http.Request, name string, v any) bool {
 	if err != nil {
 		return false
 	}
-	b, err := base64.URLEncoding.DecodeString(c.Value)
+	msg, err := app.signer.Verify(time.Now(), c.Value)
 	if err != nil {
 		return false
 	}
-
-	c, err = r.Cookie(name + "-signed")
-	if err != nil {
-		return false
-	}
-	cookieHMAC, err := base64.URLEncoding.DecodeString(c.Value)
-	if err != nil {
-		return false
-	}
-
-	mac := hmac.New(sha256.New, app.signingSecret)
-	mac.Write(b)
-	expectedMAC := mac.Sum(nil)
-	if !hmac.Equal(cookieHMAC, expectedMAC) {
-		return false
-	}
-
-	dec := gob.NewDecoder(bytes.NewReader(b))
-	err = dec.Decode(v)
+	err = msg.Decode(v)
 	return err == nil
 }
 

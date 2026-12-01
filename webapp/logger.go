@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/carlmjohnson/requests"
+	"github.com/gophertools/requests/v2"
 )
 
 var logger = log.Default()

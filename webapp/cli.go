@@ -9,8 +9,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/carlmjohnson/gateway"
 	"github.com/earthboundkid/flagx/v2"
+	"github.com/earthboundkid/gateway/v2"
+	"github.com/earthboundkid/hmacsig"
 	"github.com/earthboundkid/versioninfo/v2"
 	"github.com/spotlightpa/gmailsig/layouts"
 
@@ -60,7 +61,7 @@ Options:
 	}
 	logger.SetPrefix(AppName + " ")
 	logger.SetFlags(log.LstdFlags | log.Lshortfile)
-	app.signingSecret = []byte(*secret)
+	app.signer = hmacsig.NewSigner(*secret)
 	if *secret == "" {
 		logger.Println("WARNING: no signing-secret")
 	}
@@ -77,7 +78,7 @@ type appEnv struct {
 	port              int
 	oauthClientID     string
 	oauthClientSecret string
-	signingSecret     []byte
+	signer            hmacsig.Signer
 	csrfMid           *http.CrossOriginProtection
 }
 
